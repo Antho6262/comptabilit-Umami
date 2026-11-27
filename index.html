@@ -649,7 +649,7 @@ input[type="password"]:focus{border-color:var(--accent);}
           </table>
         </div>
       </div>
-      <div class="foot-note" style="margin-bottom:24px;">Les mouvements dont le motif contient « WWI » ou « VCMC » partent automatiquement dans le Tableau des retraits ; tous les autres retraits vont dans Dépense déductible (avec la ligne « Salaire » = total des salaires versés).</div>
+      <div class="foot-note" style="margin-bottom:24px;">Les mouvements dont le motif contient « WWI » partent automatiquement dans le Tableau des retraits ; tous les autres retraits vont dans Dépense déductible (avec la ligne « Salaire » = total des salaires versés).</div>
 
       <div class="card" style="padding:18px;">
         <strong style="display:block;margin-bottom:6px;">Barèmes de référence</strong>
@@ -1682,8 +1682,8 @@ async function doSyncToSheet(manual){
       tab, template: SHEET_TEMPLATE_TAB,
       employees: employees.filter(e=>!/^\s*total\s*$/i.test(String(e.nom||''))).map(e=>[e.nom, e.grade, e.factures, e.runs, e.ventes, e.salaire||0, e.prime||0]),
       entries: banque.filter(b=>b.montant>0).map(b=>[b.date, b.motif, b.montant]),
-      retraits: banque.filter(b=>b.montant<0 && /wwi|vcmc/i.test(b.motif)).map(b=>[b.date, b.motif, Math.abs(b.montant)]),
-      depenses: banque.filter(b=>b.montant<0 && !/wwi|vcmc/i.test(b.motif) && !/^salaire\s*\/?\s*prime/i.test(b.motif.trim()) && !/^imp[oô]t/i.test(b.motif.trim())).map(b=>[b.date, b.motif, Math.abs(b.montant)]),
+      retraits: banque.filter(b=>b.montant<0 && /wwi/i.test(b.motif)).map(b=>[b.date, b.motif, Math.abs(b.montant)]),
+      depenses: banque.filter(b=>b.montant<0 && !/wwi/i.test(b.motif) && !/^salaire\s*\/?\s*prime/i.test(b.motif.trim()) && !/^imp[oô]t/i.test(b.motif.trim())).map(b=>[b.date, b.motif, Math.abs(b.montant)]),
       opening: fmtOuverture(wk.monday), closing: fmtOuverture(wk.sunday),
       solde: toNumber(soldeManuel)
     };
@@ -1703,7 +1703,7 @@ async function doSyncToSheet(manual){
 
 function computeBeneficeAndPlafonds(){
   const entrees = banque.filter(b=>b.montant>0);
-  const depensesAutres = banque.filter(b=>b.montant<0 && !/wwi|vcmc/i.test(b.motif) && !/^salaire\s*\/?\s*prime/i.test(b.motif.trim()) && !/^imp[oô]t/i.test(b.motif.trim()));
+  const depensesAutres = banque.filter(b=>b.montant<0 && !/wwi/i.test(b.motif) && !/^salaire\s*\/?\s*prime/i.test(b.motif.trim()) && !/^imp[oô]t/i.test(b.motif.trim()));
   const salaireTotal = employees.reduce((s,e)=>s+(e.salaire||0), 0);
   const depensesAutresTotal = depensesAutres.reduce((s,b)=>s+Math.abs(b.montant), 0);
   const caBrutEmployees = employees.reduce((s,e)=>s+e.factures+e.runs+e.ventes, 0);
@@ -1740,7 +1740,7 @@ function renderDot(){
   calc = computeBeneficeAndPlafonds();
 
   const {entrees, depensesAutres, salaireTotal, caBrut, depensesDeductibles, benefice, taux, plafonds} = calc;
-  const retraits = banque.filter(b=>b.montant<0 && /wwi|vcmc/i.test(b.motif));
+  const retraits = banque.filter(b=>b.montant<0 && /wwi/i.test(b.motif));
   const retraitsTotal = retraits.reduce((s,b)=>s+Math.abs(b.montant), 0);
   const primeTotal = employees.reduce((s,e)=>s+(e.prime||0), 0);
 
@@ -1851,7 +1851,7 @@ function renderDot(){
   const retraitsBody = document.getElementById('dotRetraitsBody');
   let retraitsHtml = `<tr><td>**************</td><td><strong>Total</strong></td><td class="num"><strong>${fmt(retraitsTotal)}</strong></td></tr>`;
   retraitsHtml += retraits.length===0
-    ? '<tr><td colspan="3" class="empty">Aucun retrait WWI / VCMC.</td></tr>'
+    ? '<tr><td colspan="3" class="empty">Aucun retrait WWI.</td></tr>'
     : retraits.map(b=>`<tr><td>${b.date}</td><td>${b.motif}</td><td class="num">${fmt(Math.abs(b.montant))}</td></tr>`).join('');
   retraitsBody.innerHTML = retraitsHtml;
 
