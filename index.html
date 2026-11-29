@@ -835,12 +835,24 @@ function markError(msg){
 // Appel au backend Apps Script (réponse lisible : Content-Type text/plain = pas de préflight CORS)
 async function api(action, payload){
   const body = Object.assign({action, token: session ? session.token : undefined}, payload || {});
-  let res;
-  try{
-    res = await fetch(SHEET_WEBHOOK_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(body)});
-  }catch(e){ return {ok:false, error:'network'}; }
-  let json;
-  try{ json = await res.json(); }catch(e){ return {ok:false, error:'badresponse'}; }
+  const safeRetry = ['me','status','getVersion','getState','sheetInfo'].includes(action);
+  const attempts = safeRetry ? 3 : 1;
+  let res = null, json;
+  for(let i=0; i<attempts; i++){
+    const ctrl = new AbortController();
+    const to = setTimeout(()=>ctrl.abort(), safeRetry ? 15000 : 60000);
+    try{
+      res = await fetch(SHEET_WEBHOOK_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(body), signal: ctrl.signal});
+      json = await res.json();
+      clearTimeout(to);
+      break;
+    }catch(e){
+      clearTimeout(to);
+      res = null;
+      if(i === attempts-1) return {ok:false, error:'network'};
+    }
+  }
+  if(!res) return {ok:false, error:'network'};
   if(json && json.error === 'auth' && session && !['me','login','setup','status'].includes(action)) handleAuthLost();
   return json;
 }
@@ -1851,7 +1863,7 @@ function renderDot(){
   const retraitsBody = document.getElementById('dotRetraitsBody');
   let retraitsHtml = `<tr><td>**************</td><td><strong>Total</strong></td><td class="num"><strong>${fmt(retraitsTotal)}</strong></td></tr>`;
   retraitsHtml += retraits.length===0
-    ? '<tr><td colspan="3" class="empty">Aucun retrait WWI / Benny's.</td></tr>'
+    ? '<tr><td colspan="3" class="empty">Aucun retrait WWI / Benny\'s.</td></tr>'
     : retraits.map(b=>`<tr><td>${b.date}</td><td>${b.motif}</td><td class="num">${fmt(Math.abs(b.montant))}</td></tr>`).join('');
   retraitsBody.innerHTML = retraitsHtml;
 
